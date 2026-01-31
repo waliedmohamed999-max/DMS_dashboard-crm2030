@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  AGENT
+}
+
+enum ChannelStatus {
+  connected
+  disconnected
+  beta
+}
+
+enum ConversationStatus {
+  open
+  pending
+  closed
+}
+
+enum MessageSender {
+  customer
+  agent
+}
+
+enum MessageType {
+  text
+  image
+  video
+  audio
+  document
+}
+
+enum CampaignStatus {
+  draft
+  running
+  paused
+  completed
+}
+
+enum TemplateStatus {
+  approved
+  pending
+}
+
+enum IntegrationStatus {
+  connected
+  disconnected
+  pending
+}
+
+enum IntegrationProvider {
+  whatsapp
+  instagram
+  facebook
+  sms
+  email
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(AGENT)
+  isActive     Boolean  @default(true)
+  disabledAt   DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model Customer {
+  id          String         @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  country     String?
+  totalOrders Int            @default(0)
+  totalSpent  Float          @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  conversations Conversation[]
+  templateSends TemplateSend[]
+}
+
+model Channel {
+  id          String         @id @default(cuid())
+  name        String
+  provider    String?
+  status      ChannelStatus  @default(connected)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  conversations Conversation[]
+  campaigns   Campaign[]
+  integrations Integration[]
+}
+
+model Conversation {
+  id         String              @id @default(cuid())
+  channelId  String
+  customerId String
+  status     ConversationStatus  @default(open)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  channel    Channel             @relation(fields: [channelId], references: [id])
+  customer   Customer            @relation(fields: [customerId], references: [id])
+  messages   Message[]
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  conversationId String
+  sender         MessageSender
+  text           String
+  type           MessageType   @default(text)
+  mediaUrl       String?
+  timestamp      DateTime      @default(now())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id])
+}
+
+model Campaign {
+  id        String         @id @default(cuid())
+  name      String
+  channelId String
+  status    CampaignStatus @default(draft)
+  sent      Int            @default(0)
+  delivered Int            @default(0)
+  replied   Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  channel   Channel        @relation(fields: [channelId], references: [id])
+}
+
+model Template {
+  id             String          @id @default(cuid())
+  name           String
+  language       String
+  status         TemplateStatus  @default(pending)
+  variablesCount Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  sends          TemplateSend[]
+}
+
+model TemplateSend {
+  id         String   @id @default(cuid())
+  templateId String
+  customerId String
+  variables  Json
+  sentAt     DateTime @default(now())
+  status     String?
+  template   Template @relation(fields: [templateId], references: [id])
+  customer   Customer @relation(fields: [customerId], references: [id])
+}
+
+model Integration {
+  id        String             @id @default(cuid())
+  name      String
+  provider  IntegrationProvider
+  status    IntegrationStatus @default(disconnected)
+  apiKey    String?
+  webhookSecret String?
+  webhookUrl String?
+  channelId String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  channel   Channel?           @relation(fields: [channelId], references: [id])
+  events    WebhookEvent[]
+}
+
+model WebhookEvent {
+  id            String             @id @default(cuid())
+  provider      IntegrationProvider
+  eventType     String
+  payload       Json
+  receivedAt    DateTime           @default(now())
+  processed     Boolean            @default(false)
+  integrationId String?
+  integration   Integration?       @relation(fields: [integrationId], references: [id])
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?
+  timezone    String?
+  logoUrl     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
